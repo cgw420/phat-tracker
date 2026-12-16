@@ -180,15 +180,16 @@ function roundTo(x,s){return Math.round(x/s)*s;}
 function clone(o){return JSON.parse(JSON.stringify(o));}
 /* Accessories: each group has a fixed anchor and a bank. The first appearance of a group in the
    week uses the anchor; the second uses the rotating slot, picked from the bank. */
-var GROUPS={tri:'Triceps',pul:'Pull-ups / back',sho:'Shoulders',bic:'Biceps',abu:'Upper abs',abl:'Lower abs'};
-var GROUP_ORDER=['tri','pul','sho','bic','abu','abl'];
+var GROUPS={tri:'Triceps',pul:'Pull-ups / back',sho:'Shoulders (cable)',shd:'Shoulders (dumbbell)',bic:'Biceps',abu:'Upper abs',abl:'Lower abs'};
+var GROUP_ORDER=['tri','pul','sho','shd','bic','abu','abl'];
 var ACC_PLAN={
-  A1:[['sho','anchor'],['sho','slot'],['sho','slot2'],['tri','anchor'],['tri','slot'],['tri','slot2'],['abu','anchor']],
-  B1:[['sho','anchor'],['sho','slot'],['sho','slot2'],['bic','anchor'],['bic','slot'],['bic','slot2'],['abl','anchor']],
-  A2:[['sho','anchor'],['sho','slot'],['sho','slot2'],['tri','anchor'],['tri','slot'],['tri','slot2'],['abu','anchor']],
-  B2:[['sho','anchor'],['sho','slot'],['sho','slot2'],['bic','anchor'],['bic','slot'],['bic','slot2'],['abl','anchor']],
-  D5:[['sho','anchor'],['tri','anchor'],['bic','anchor'],['pul','anchor'],['pul','slot'],['abu','slot'],['abl','slot']]};
-var ACC_HINTS={'Cable lateral raise':'Set the cable low, stand side-on, and raise out to the side until your arm is parallel to the floor. Keep the tension on at the bottom instead of resting.',
+  A1:[['sho','anchor'],['tri','anchor'],['tri','slot'],['abu','anchor']],
+  B1:[['shd','anchor'],['bic','anchor'],['bic','slot'],['abl','anchor']],
+  A2:[['sho','anchor'],['tri','anchor'],['tri','slot'],['abu','anchor']],
+  B2:[['shd','anchor'],['bic','anchor'],['bic','slot'],['abl','anchor']],
+  D5:[['sho','anchor'],['shd','anchor'],['shd','slot'],['tri','anchor'],['bic','anchor'],['pul','anchor'],['pul','slot'],['abu','slot'],['abl','slot']]};
+var ACC_HINTS={'Dumbbell lateral raise':'Slight bend in the elbows, raise out to the side to about shoulder height, lower under control. This one is hardest near the top.',
+  'Cable lateral raise':'Set the cable low, stand side-on, and raise out to the side until your arm is parallel to the floor. Keep the tension on at the bottom instead of resting.',
   'Face-away lat pulldown cable crunch':'Face away from the cable, raise the seat pad for back support, and crunch down into a full stretch.',
   'Reverse crunch (ab mat)':'Ab mat or rolled towel under your lower back, knees near 90 degrees, curl your pelvis toward your chest. Progress by extending the legs farther, or with ankle weights.',
   'Garhammer raises':'Hips off the end of a bench, knees near 90 degrees, curl your pelvis up. Progress by extending the legs or adding ankle weights.'};
@@ -196,7 +197,8 @@ var ACC_SETS=3;
 function defaultAcc(){return {
   tri:{anchor:'Overhead cable extension',bank:['Cable pushdown','Skull crushers','Single-arm cable extension']},
   pul:{anchor:'Pull-ups',bank:['Chin-ups','Neutral-grip pull-ups','Lat pulldown']},
-  sho:{anchor:'Cable lateral raise',bank:['Dumbbell lateral raise','Rear delt fly','Machine lateral raise','Face pulls']},
+  sho:{anchor:'Cable lateral raise',bank:['Machine lateral raise','Behind-the-back cable lateral raise']},
+  shd:{anchor:'Dumbbell lateral raise',bank:['Rear delt fly','Face pulls']},
   bic:{anchor:'Incline dumbbell curl',bank:['Hammer curl','Preacher curl','Cable curl']},
   abu:{anchor:'Face-away lat pulldown cable crunch',bank:['Face-away kneeling cable crunch','Face-away standing cable crunch']},
   abl:{anchor:'Reverse crunch (ab mat)',bank:['Garhammer raises','Hanging knee raise']}};}
@@ -215,7 +217,8 @@ function mergeSettings(s){
   GROUP_ORDER.forEach(function(g){
     var sg=(s.acc&&s.acc[g])||{};
     var bank=Array.isArray(sg.bank)?sg.bank.filter(function(x){return typeof x==='string'&&x.trim();}):d.acc[g].bank;
-    if(g==='sho'&&sg.anchor==='Dumbbell lateral raise'&&Array.isArray(sg.bank)&&sg.bank.join('|')==='Rear delt fly|Face pulls|Cable lateral raise'){out.acc[g]={anchor:d.acc.sho.anchor,bank:d.acc.sho.bank.slice()};return;}
+    var prevBank=Array.isArray(sg.bank)?sg.bank.join('|'):'';
+    if(g==='sho'&&((sg.anchor==='Dumbbell lateral raise'&&prevBank==='Rear delt fly|Face pulls|Cable lateral raise')||(sg.anchor==='Cable lateral raise'&&prevBank==='Dumbbell lateral raise|Rear delt fly|Machine lateral raise|Face pulls'))){out.acc[g]={anchor:d.acc.sho.anchor,bank:d.acc.sho.bank.slice()};return;}
     out.acc[g]={anchor:(typeof sg.anchor==='string'&&sg.anchor.trim())?sg.anchor.trim():d.acc[g].anchor,bank:bank};
   });
   return out;
