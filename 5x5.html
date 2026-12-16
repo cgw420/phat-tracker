@@ -179,16 +179,21 @@ function clone(o){return JSON.parse(JSON.stringify(o));}
    week uses the anchor; the second uses the rotating slot, picked from the bank. */
 var GROUPS={tri:'Triceps',pul:'Pull-ups / back',sho:'Shoulders',bic:'Biceps',abu:'Upper abs',abl:'Lower abs'};
 var GROUP_ORDER=['tri','pul','sho','bic','abu','abl'];
-var ACC_PLAN={A1:[['tri','anchor'],['pul','anchor'],['abu','anchor']],B1:[['sho','anchor'],['bic','anchor'],['abl','anchor']],A2:[['tri','slot'],['abu','anchor']],B2:[['pul','slot'],['sho','slot'],['abl','anchor']],
-  D5:[['tri','slot'],['bic','anchor'],['sho','slot'],['abu','slot'],['abl','slot'],['pul','slot']]};
-var ACC_HINTS={'Face-away lat pulldown cable crunch':'Face away from the cable, raise the seat pad for back support, and crunch down into a full stretch.',
+var ACC_PLAN={
+  A1:[['sho','anchor'],['sho','slot'],['sho','slot2'],['tri','anchor'],['tri','slot'],['tri','slot2'],['abu','anchor']],
+  B1:[['sho','anchor'],['sho','slot'],['sho','slot2'],['bic','anchor'],['bic','slot'],['bic','slot2'],['abl','anchor']],
+  A2:[['sho','anchor'],['sho','slot'],['sho','slot2'],['tri','anchor'],['tri','slot'],['tri','slot2'],['abu','anchor']],
+  B2:[['sho','anchor'],['sho','slot'],['sho','slot2'],['bic','anchor'],['bic','slot'],['bic','slot2'],['abl','anchor']],
+  D5:[['sho','anchor'],['tri','anchor'],['bic','anchor'],['pul','anchor'],['pul','slot'],['abu','slot'],['abl','slot']]};
+var ACC_HINTS={'Cable lateral raise':'Set the cable low, stand side-on, and raise out to the side until your arm is parallel to the floor. Keep the tension on at the bottom instead of resting.',
+  'Face-away lat pulldown cable crunch':'Face away from the cable, raise the seat pad for back support, and crunch down into a full stretch.',
   'Reverse crunch (ab mat)':'Ab mat or rolled towel under your lower back, knees near 90 degrees, curl your pelvis toward your chest. Progress by extending the legs farther, or with ankle weights.',
   'Garhammer raises':'Hips off the end of a bench, knees near 90 degrees, curl your pelvis up. Progress by extending the legs or adding ankle weights.'};
 var ACC_SETS=3;
 function defaultAcc(){return {
   tri:{anchor:'Overhead cable extension',bank:['Cable pushdown','Skull crushers','Single-arm cable extension']},
   pul:{anchor:'Pull-ups',bank:['Chin-ups','Neutral-grip pull-ups','Lat pulldown']},
-  sho:{anchor:'Dumbbell lateral raise',bank:['Rear delt fly','Face pulls','Cable lateral raise']},
+  sho:{anchor:'Cable lateral raise',bank:['Dumbbell lateral raise','Rear delt fly','Machine lateral raise','Face pulls']},
   bic:{anchor:'Incline dumbbell curl',bank:['Hammer curl','Preacher curl','Cable curl']},
   abu:{anchor:'Face-away lat pulldown cable crunch',bank:['Face-away kneeling cable crunch','Face-away standing cable crunch']},
   abl:{anchor:'Reverse crunch (ab mat)',bank:['Garhammer raises','Hanging knee raise']}};}
@@ -196,7 +201,7 @@ function defaultSettings(){return {unit:'lb',bar:45,deloadAfter:3,deloadPct:10,r
   accLow:8,accHigh:12,accInc:5,accRest:90,rotateAfter:10,acc:defaultAcc()};}
 function defaultState(){
   return {weights:{squat:{'5x5':95,'3x10':85},bench:{'5x5':65,'3x10':55},ohp:{'5x5':45,'3x10':45},dead:{'5x5':115,'3x10':95}},
-          fails:{squat:{'5x5':0,'3x10':0},bench:{'5x5':0,'3x10':0},ohp:{'5x5':0,'3x10':0},dead:{'5x5':0,'3x10':0}},seq:0,slot:{},acc:{}};
+          fails:{squat:{'5x5':0,'3x10':0},bench:{'5x5':0,'3x10':0},ohp:{'5x5':0,'3x10':0},dead:{'5x5':0,'3x10':0}},seq:0,slot:{},slot2:{},acc:{}};
 }
 function mergeSettings(s){
   var d=defaultSettings();s=s||{};
@@ -207,13 +212,14 @@ function mergeSettings(s){
   GROUP_ORDER.forEach(function(g){
     var sg=(s.acc&&s.acc[g])||{};
     var bank=Array.isArray(sg.bank)?sg.bank.filter(function(x){return typeof x==='string'&&x.trim();}):d.acc[g].bank;
+    if(g==='sho'&&sg.anchor==='Dumbbell lateral raise'&&Array.isArray(sg.bank)&&sg.bank.join('|')==='Rear delt fly|Face pulls|Cable lateral raise'){out.acc[g]={anchor:d.acc.sho.anchor,bank:d.acc.sho.bank.slice()};return;}
     out.acc[g]={anchor:(typeof sg.anchor==='string'&&sg.anchor.trim())?sg.anchor.trim():d.acc[g].anchor,bank:bank};
   });
   return out;
 }
 function mergeState(s){
   var d=defaultState();s=s||{};
-  var out={weights:{},fails:{},seq:(typeof s.seq==='number'&&s.seq>=0&&s.seq<4)?s.seq:0,slot:Object.assign({},s.slot||{}),acc:Object.assign({},s.acc||{})};
+  var out={weights:{},fails:{},seq:(typeof s.seq==='number'&&s.seq>=0&&s.seq<4)?s.seq:0,slot:Object.assign({},s.slot||{}),slot2:Object.assign({},s.slot2||{}),acc:Object.assign({},s.acc||{})};
   LIFT_ORDER.forEach(function(l){
     out.weights[l]=Object.assign({},d.weights[l],(s.weights&&s.weights[l])||{});
     out.fails[l]=Object.assign({},d.fails[l],(s.fails&&s.fails[l])||{});
@@ -225,9 +231,19 @@ function mergeState(s){
 function accExercise(settings,state,group,role){
   var g=settings.acc[group];
   if(role==='anchor')return g.anchor;
-  var pick=state.slot&&state.slot[group];
-  if(pick&&g.bank.indexOf(pick)>=0)return pick;
-  return g.bank.length?g.bank[0]:g.anchor;
+  var bank=g.bank;
+  if(!bank.length)return null;
+  var p1=state.slot&&state.slot[group];
+  var one=(p1&&bank.indexOf(p1)>=0)?p1:bank[0];
+  if(role==='slot')return one;
+  var p2=state.slot2&&state.slot2[group];
+  if(p2&&bank.indexOf(p2)>=0&&p2!==one)return p2;
+  for(var i=0;i<bank.length;i++)if(bank[i]!==one)return bank[i];
+  return null;
+}
+/* The accessories for a workout, with the exercise each entry resolves to. Entries with no exercise are dropped. */
+function accPlanFor(settings,state,wid){
+  return (ACC_PLAN[wid]||[]).map(function(p){return {group:p[0],role:p[1],ex:accExercise(settings,state,p[0],p[1])};}).filter(function(x){return x.ex;});
 }
 /* Double progression: every set at the top of the rep range raises the weight and drops the target
    back to the bottom of the range. Otherwise the weight stays at what was lifted. */
@@ -249,10 +265,10 @@ function applyAccessories(state,list,settings){
   return {state:ns,results:results};
 }
 /* How many sessions the current slot exercise has been used, counted from the most recent back. */
-function slotStreak(sessions,group,ex){
+function slotStreak(sessions,group,ex,role){
   var n=0;
   for(var i=sessions.length-1;i>=0;i--){
-    var a=(sessions[i].acc||[]).filter(function(x){return x.group===group&&x.role==='slot';})[0];
+    var a=(sessions[i].acc||[]).filter(function(x){return x.group===group&&x.role===(role||'slot');})[0];
     if(!a)continue;
     if(a.ex===ex&&!a.skipped)n++;else if(a.ex!==ex)break;
   }
@@ -342,8 +358,8 @@ function ensureDraft(wid){
     if(!Array.isArray(d.reps[key])||d.reps[key].length!==sp.sets){d.reps[key]=new Array(sp.sets).fill(null);}
   });
   if(!d.actual)d.actual={};
-  (ACC_PLAN[wid]||[]).forEach(function(p){
-    var ex=accExercise(settings,state,p[0],p[1]);
+  accPlanFor(settings,state,wid).forEach(function(p){
+    var ex=p.ex;
     if(!Array.isArray(d.accReps[ex])||d.accReps[ex].length!==ACC_SETS)d.accReps[ex]=new Array(ACC_SETS).fill(null);
   });
   return d;
@@ -475,21 +491,23 @@ function renderCards(){
 }
 function accStep(){return settings.unit==='kg'?1.25:2.5;}
 function renderAcc(wid,d,box){
-  var plan=ACC_PLAN[wid]||[];
+  var plan=accPlanFor(settings,state,wid);
   if(!plan.length)return;
   box.appendChild(el('div','sec',wid==='D5'?'Day 5 accessories':'Accessories'));
   plan.forEach(function(p){
-    var group=p[0],role=p[1],ex=accExercise(settings,state,group,role);
+    var group=p.group,role=p.role,ex=p.ex;
     var card=el('article','acc');
     var head=el('div','acc-head');head.appendChild(el('h3',null,ex));
-    head.appendChild(el('span','grp',GROUPS[group]+' · '+(role==='anchor'?'Anchor':'Slot')));
+    head.appendChild(el('span','grp',GROUPS[group]+' · '+(role==='anchor'?'Anchor':(role==='slot2'?'Pick 2':'Pick 1'))));
     card.appendChild(head);
     var bank=settings.acc[group].bank;
-    if(role==='slot'&&bank.length>1){
-      var sel=el('select');sel.setAttribute('aria-label','Swap '+GROUPS[group]+' slot exercise');
-      bank.forEach(function(b){var o=el('option',null,b);o.value=b;if(b===ex)o.selected=true;sel.appendChild(o);});
+    if(role!=='anchor'&&bank.length>1){
+      var other=accExercise(settings,state,group,role==='slot'?'slot2':'slot');
+      var sel=el('select');sel.setAttribute('aria-label','Swap '+GROUPS[group]+' exercise');
+      bank.forEach(function(b){if(b===other)return;var o=el('option',null,b);o.value=b;if(b===ex)o.selected=true;sel.appendChild(o);});
       sel.addEventListener('change',function(){
-        state.slot[group]=sel.value;confirmFinish=false;
+        if(role==='slot')state.slot[group]=sel.value;else state.slot2[group]=sel.value;
+        confirmFinish=false;
         renderToday();
         save(function(){return store.writeDoc('state',state);});
       });
@@ -523,8 +541,8 @@ function renderAcc(wid,d,box){
     if(ACC_HINTS[ex])card.appendChild(el('p','last',ACC_HINTS[ex]));
     var la=lastAcc(ex);
     card.appendChild(el('p','last',la?('Last time: '+(la.weight>0?fmt(la.weight)+' '+settings.unit:'bodyweight')+', '+la.reps.map(function(r){return r===null?'-':r;}).join(' ')+'. Goal: '+settings.accHigh+' on every set.'):'Not logged yet. Aim for '+settings.accLow+' to '+settings.accHigh+' reps, hard sets near failure.'));
-    if(role==='slot'){
-      var n=slotStreak(sortedSessions(),group,ex);
+    if(role!=='anchor'){
+      var n=slotStreak(sortedSessions(),group,ex,role);
       if(n>=settings.rotateAfter)card.appendChild(el('p','nudge','Used '+n+' sessions in a row. Time to rotate?'));
     }
     box.appendChild(card);
@@ -569,7 +587,7 @@ $('finish').addEventListener('click',function(){finishWorkout();});
 async function finishWorkout(){
   var wid=draft.sel,d=ensureDraft(wid),msg=$('finish-msg');
   var lifts=(WORKOUTS[wid]||[]).map(function(p){return {lift:p[0],scheme:p[1],actual:actualW(wid,p[0],p[1]),planned:state.weights[p[0]][p[1]],reps:d.reps[p[0]].slice()};});
-  var accList=(ACC_PLAN[wid]||[]).map(function(p){var ex=accExercise(settings,state,p[0],p[1]);return {group:p[0],role:p[1],ex:ex,actual:accWeight(wid,ex),reps:d.accReps[ex].slice()};});
+  var accList=accPlanFor(settings,state,wid).map(function(p){return {group:p.group,role:p.role,ex:p.ex,actual:accWeight(wid,p.ex),reps:d.accReps[p.ex].slice()};});
   var any=lifts.some(function(l){return l.reps.some(function(r){return r!==null;});})||accList.some(function(a){return a.reps.some(function(r){return r!==null;});});
   if(!any){msg.textContent='Log at least one set first.';return;}
   var partial=lifts.some(function(l){return l.reps.some(function(r){return r===null;})&&l.reps.some(function(r){return r!==null;});});
