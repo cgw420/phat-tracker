@@ -659,7 +659,8 @@ function renderHistory(){
 }
 
 /* ---------- Google Sheets backup (optional, same idea as the pantry tracker) ---------- */
-function sheetUrl(){return LS.get('sheetUrl')||'';}
+var DEFAULT_SHEET='https://script.google.com/macros/s/AKfycbxEubYAfwO-32e6AtcXsASWQMbrHAKK7WEMQvkS3Lt_xxscRhCKOmKMRf0Rm_x_u7mc/exec';
+function sheetUrl(){var u=LS.get('sheetUrl');return typeof u==='string'?u:DEFAULT_SHEET;}
 function syncedIds(){var a=LS.get('synced');return Array.isArray(a)?a:[];}
 var syncing=false;
 function syncStatusText(){
